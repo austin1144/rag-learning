@@ -8,6 +8,19 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def _load_dotenv(path: Path) -> None:
+    """Read KEY=value lines from a local, git-ignored .env file. Real environment variables win."""
+    if not path.exists():
+        return
+    for line in path.read_text().splitlines():
+        key, sep, value = line.strip().partition("=")
+        if sep and key and not key.startswith("#"):
+            os.environ.setdefault(key.strip(), value.strip().strip("'\""))
+
+
+_load_dotenv(ROOT / ".env")
 DATA_DIR = Path(os.environ.get("RAG_KB_DATA", ROOT / "data"))
 DB_PATH = DATA_DIR / "kb.sqlite"
 SOURCES_FILE = Path(os.environ.get("RAG_KB_SOURCES", ROOT / "sources.yaml"))

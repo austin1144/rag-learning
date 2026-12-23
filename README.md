@@ -31,6 +31,12 @@ citations, give the app Claude credentials before starting it:
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 ```
 
+Or put the key in a file named `.env` in the project folder (it is git-ignored and never committed):
+
+```
+ANTHROPIC_API_KEY=your-key-here
+```
+
 ## Keep it fresh
 
 Run the same command again, or press "Update index now" in the app. Only new or changed pages are
