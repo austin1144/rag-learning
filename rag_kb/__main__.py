@@ -43,10 +43,16 @@ def main() -> None:
 
         run_ingest(load_config(), store, only=args.source, full=args.full)
     elif args.cmd == "query":
+        from .config import ABSTAIN_THRESHOLD
         from .embeddings import Embedder
-        from .retrieval import Retriever
+        from .retrieval import Retriever, in_domain
 
-        hits = Retriever(store, Embedder()).search(args.question, k=args.k, sources=args.source, mode=args.mode)
+        retriever = Retriever(store, Embedder())
+        hits = retriever.search(args.question, k=args.k, sources=args.source, mode=args.mode)
+        confidence = retriever.top_similarity(args.question, args.source)
+        if confidence is not None:
+            verdict = "in domain" if in_domain(confidence) else f"OUT OF DOMAIN (< {ABSTAIN_THRESHOLD:.2f})"
+            print(f"retrieval confidence: {confidence:.3f}  [{verdict}]")
         for i, h in enumerate(hits, 1):
             sim = f"{h.similarity:.3f}" if h.similarity is not None else "-"
             print(f"\n[{i}] {h.heading}\n    {h.url}\n    vector rank {h.vector_rank or '-'} (cos {sim}), keyword rank {h.keyword_rank or '-'}")
@@ -56,7 +62,7 @@ def main() -> None:
 
             print("\n--- answer ---")
             try:
-                for piece in answer_stream(args.question, hits):
+                for piece in answer_stream(args.question, hits, confidence=confidence):
                     print(piece, end="", flush=True)
                 print()
             except GenerationUnavailable as e:

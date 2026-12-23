@@ -53,7 +53,7 @@ Statements here are of three kinds, and are labelled where it matters:
 | Chunk size | characters (1,200 target) | tokens of the embedding model | 9.4% of chunks exceed the model's input limit (section 4, C1) |
 | Publish | each page written straight to the live index | build beside the live index, evaluate, then swap | a bad refresh must not reach the query side |
 | Evaluation | none | golden question set scored on every refresh and code change | nothing else in this table can be judged without it |
-| Ranking | rank fusion, top k | plus reranker and a relevance threshold | retrieval always returns k chunks even when none answer the question (DIFFICULTIES 17) |
+| Ranking | rank fusion, top k, **relevance threshold (abstention) — done** | plus a cross-encoder reranker | a relevance threshold now abstains on out-of-domain questions (DIFFICULTIES 17); a reranker is the remaining step |
 | Citations | `[n]` by prompt instruction | spans verified against the source text | a number in brackets does not prove the sentence is supported |
 | Observability | run table | alerts, per-source freshness, query log | failures are silent today |
 | Storage | one SQLite file, brute-force search | unchanged until a trigger in section 5 fires | see assumption A7 |
@@ -201,7 +201,7 @@ and how the index is kept up to date.
 | I7 | Paraphrased questions are missed | evaluation: vector-only beats hybrid, or both miss | a stronger embedding model, or rewrite the question before searching |
 | I8 | The right chunk is in the top 30 but not in the top k | recall@30 high, recall@6 low | add a cross-encoder reranker over the fused candidates |
 | I9 | The right chunk is not in the top 30 at all | recall@30 low | this is a chunking or embedding problem (section 4), not a ranking one |
-| I10 | Confident answers to questions the corpus does not cover | questions with no expected source still return an answer with citations | a similarity threshold and an explicit "nothing relevant" result |
+| I10 | Confident answers to questions the corpus does not cover | questions with no expected source still return an answer with citations | **done:** a similarity threshold (`ABSTAIN_THRESHOLD`) abstains and returns an explicit "nothing relevant" result (DIFFICULTIES 17) |
 | I11 | Old content outranks newer content on the same topic | answers citing superseded pages | store the page date per chunk and prefer newer in ranking |
 
 ### Keeping it up to date

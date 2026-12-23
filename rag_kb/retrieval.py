@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .config import ABSTAIN_THRESHOLD
 from .embeddings import Embedder
 from .store import Store
 
@@ -63,6 +64,14 @@ class Retriever:
         # Quote every term (FTS5 has its own query syntax) and OR them; bm25 ranks chunks matching more terms higher.
         return self.store.keyword_search(" OR ".join(f'"{t}"' for t in terms), sources, limit)
 
+    def top_similarity(self, query: str, sources: list[str] | None = None) -> float | None:
+        """The single highest dense cosine similarity for the query, or None if there are no vectors.
+        This is the confidence signal the abstention gate reads - the same number the eval fits the
+        threshold on, so what is measured and what is enforced are identical."""
+        self._refresh()
+        top = self._vector_search(query, sources, 1)
+        return top[0][1] if top else None
+
     def search(self, query: str, *, k: int = 6, sources: list[str] | None = None, mode: str = "hybrid") -> list[Hit]:
         self._refresh()
         vector = self._vector_search(query, sources, CANDIDATES) if mode in ("hybrid", "vector") else []
@@ -86,3 +95,10 @@ class Retriever:
             for cid in best
             if (r := rows.get(cid)) is not None
         ]
+
+
+def in_domain(similarity: float | None, threshold: float = ABSTAIN_THRESHOLD) -> bool:
+    """Whether a top cosine similarity clears the abstention gate. None (no dense signal, e.g. a
+    keyword-only search) is treated as in-domain: there is nothing to judge against, so do not
+    abstain. A threshold of 0 disables the gate."""
+    return similarity is None or similarity >= threshold
