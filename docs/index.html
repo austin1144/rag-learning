@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG learning knowledge base</title>
+<style>
+:root{color-scheme:dark;--green:#60f4bd;--muted:#a1b1b2;--line:#243234;--panel:#0d1619;--mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{margin:0;background:#070d10;color:#f2f7f6;font:16px/1.6 Arial,sans-serif}
+.wrap{width:min(1160px,89%);margin:auto}
+header{position:sticky;top:0;background:#070d10f5;z-index:5;border-bottom:1px solid var(--line)}
+nav,.row,.brand,.actions,.command,form{display:flex;align-items:center;gap:16px}
+nav,.row{justify-content:space-between}
+nav{height:74px;font-size:14px}
+.brand{font:bold 19px var(--mono);letter-spacing:-1px;gap:10px}
+nav .row{gap:30px;color:#c1cdcd}
+a{color:inherit;text-decoration:none}
+button,input{font:inherit;color:inherit}
+button,.btn{cursor:pointer;background:#0d1519;border:1px solid #324043;padding:12px 19px;border-radius:8px;font-size:14px;font-weight:600;transition:.2s}
+button:hover,.btn:hover,.card:hover{border-color:var(--green)}
+a:hover,.active,.accent,.kicker,summary{color:var(--green)}
+.primary{color:#042219;background:var(--green);border-color:transparent}
+.primary:hover{background:#96ffda;color:#042219}
+:focus-visible{outline:3px solid #ffdc84;outline-offset:3px}
+.hero{position:relative;isolation:isolate;overflow:hidden;padding:clamp(72px,7vw,110px) 0 90px;background:radial-gradient(ellipse at 79% 59%,#09312888,transparent 45%)}
+canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.kicker,.label{font:12px/1.6 var(--mono);letter-spacing:1.55px;text-transform:uppercase}
+.dot{display:inline-block;width:7px;height:7px;background:var(--green);border-radius:50%;box-shadow:0 0 12px #60f4bd99;margin-right:9px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(62px,6.6vw,102px);line-height:1.02;letter-spacing:-.055em;margin:26px 0}
+p,small,footer{color:var(--muted)}
+.hero p{font-size:18px;max-width:510px}
+b,strong{color:#f0f7f6}
+.command,pre{font:14px/1.6 var(--mono);border:1px solid var(--line);background:#0b1317;border-radius:8px;padding:14px 18px}
+.command{width:fit-content;margin:28px 0 18px;gap:12px}
+.command:after{content:'';background:var(--green);width:8px;height:16px;animation:blink 1.2s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+section,footer{border-top:1px solid var(--line);padding:74px 0}
+h2{font-size:clamp(34px,4vw,54px);line-height:1.1;letter-spacing:-.05em;margin:12px 0 32px}
+h3{font-size:20px;letter-spacing:-.03em;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.card,.diagram{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:26px;transition:border-color .25s}
+.diagram{background:radial-gradient(#253434 1px,transparent 1px) 0 0/18px 18px,#091114;margin-bottom:18px}
+.label{color:#bdcbcc}
+.flow{display:flex;align-items:center;margin:20px 0}
+.node,.fork{flex:1;min-width:0}
+.node{background:#101d20;border:1px solid #304244;border-radius:9px;padding:16px 5px;text-align:center;font-size:14px;font-weight:bold}
+.node:hover{border-color:var(--green);background:#122b29}
+.node svg{display:block;margin:0 auto 10px;color:var(--green)}
+small{display:block;font:12px/1.5 var(--mono);margin-top:5px}
+.edge{position:relative;height:1px;width:3%;background:#357563}
+.edge:after{content:'';position:absolute;top:-2px;width:5px;height:5px;border-radius:50%;box-shadow:0 0 9px var(--green);background:var(--green);animation:packet 1.65s linear infinite}
+@keyframes packet{from{left:0}to{left:95%}}
+.fork{display:grid;gap:10px}
+.fork .node{padding:10px}
+.fork svg{display:none}
+#queryFlow .edge{width:8%}#queryFlow .edge:nth-child(2),#queryFlow .edge:nth-child(4){visibility:hidden}.branch{width:42.11%;left:-42.11%}
+#queryFlow .fork{position:relative}
+.branch{position:absolute;left:-32%;width:32%;height:100%;overflow:visible}
+.branch.right{left:100%;transform:scaleX(-1)}
+.branch path,.fan path{fill:none;stroke:#42836e;vector-effect:non-scaling-stroke}
+.pulse{stroke:var(--green)!important;stroke-dasharray:6 144;animation:dash 2s linear infinite}
+.right .pulse{animation-direction:reverse}
+@keyframes dash{to{stroke-dashoffset:-150}}
+.card p+p,.note{margin-top:16px}
+code,.score{font:14px var(--mono);color:var(--green);overflow-wrap:anywhere}
+.meter{position:relative;height:7px;border-radius:6px;background:#223134;margin:9px 0 20px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--green);transform-origin:left;transition:transform 1s ease}
+.waiting .meter i{transform:scaleX(0)}
+.waiting{opacity:0;transform:translateY(14px)}
+section .wrap{transition:opacity .55s,transform .55s}
+form{margin:22px 0 14px;gap:10px}
+input{background:#060d10;border:1px solid #425454;border-radius:8px;padding:13px;flex:1;min-width:0}
+.choices{display:flex;gap:8px;flex-wrap:wrap}
+.choices button,footer .btn,nav .btn{font:13px var(--mono);padding:9px 12px}
+.fan{display:block;width:100%;height:54px}
+.hit{padding:14px 0;border-top:1px solid var(--line);animation:enter .35s ease}
+.hit .row{font-size:15px;align-items:baseline}
+.hit .score{white-space:nowrap;font-size:12px}
+@keyframes enter{from{opacity:0;transform:translateY(5px)}}
+#fusion,#answer{margin-top:14px}
+#answer a,.note a,footer a{text-decoration:underline;text-underline-offset:4px;color:var(--green)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:16px 0}
+footer{padding:36px 0;font-size:14px}
+footer .row,.actions{flex-wrap:wrap}
+@media(max-width:950px){
+nav .row{gap:14px}.hero p{max-width:395px}.diagram{padding:16px}
+.flow{flex-direction:column}.node,.fork{width:100%}.edge,#queryFlow .edge{height:26px;width:1px}
+.edge:after{left:-2px;animation-name:vertical}
+@keyframes vertical{from{top:0}to{top:90%}}
+#queryFlow .edge:nth-child(2),#queryFlow .edge:nth-child(4){visibility:visible}.branch{display:none}.fork{grid-template-columns:1fr 1fr}.node svg{display:inline-block;margin:0 10px 0 0;vertical-align:middle}
+}
+@media(max-width:760px){
+nav{height:auto;flex-wrap:wrap;gap:12px;padding:13px 0}
+nav .row{order:3;width:100%;font-size:12px;gap:4px}
+html{scroll-padding-top:105px}
+.hero{padding:48px 0 345px}.hero p{font-size:16px}
+canvas{height:315px;top:auto}
+h1{font-size:clamp(34px,11.4vw,70px)}
+.kicker{font-size:10px;letter-spacing:1px}
+.command{font-size:12px;padding:12px;gap:7px}
+.actions{gap:9px}.btn,button{padding:11px;font-size:13px}
+section{padding:48px 0}.grid{grid-template-columns:1fr}.card{padding:17px}
+.fan{display:none}#results{margin-top:18px}
+}
+@media(prefers-reduced-motion:reduce){
+*,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}
+.waiting{opacity:1;transform:none}.waiting .meter i{transform:none}
+}
+#separation .meter:after{content:"";position:absolute;inset:0 auto 0 65%;width:3px;background:#ffb75c}
+#separation .meter{height:14px}
+</style>
+</head>
+<body>
+<header><nav class="wrap" aria-label="Main">
+<a class="brand" href="#top"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#60f4bd" stroke-width="2.3" aria-hidden="true"><path d="M2 9 16 2 30 9 16 16Z" fill="#60f4bd"/><path d="m2 15 14 7 14-7M2 21l14 7 14-7"/></svg>rag_kb</a>
+<div class="row"><a href="#how">How it works</a><a href="#retrieval">Retrieval</a><a href="#metrics">Metrics</a><a href="#try">Try it</a><a href="#code">Code</a></div>
+<a class="btn" href="https://github.com/austin1144/rag-learning">GitHub ↗</a>
+</nav></header>
+<main id="top">
+<div class="hero">
+<canvas aria-hidden="true"></canvas>
+<div class="wrap">
+<div class="kicker"><span class="dot"></span>Local-first RAG · MIT · No framework</div>
+<h1>RAG learning<br><span class="accent">knowledge base</span></h1>
+<p>Search <b><span id="sources">4</span> sources</b> with <b><span id="dims">384</span>-dimensional vectors</b> and BM25. Follow each cited answer back to the text.</p>
+<div class="command"><span class="accent">$</span>uv run python -m rag_kb ingest</div>
+<div class="actions"><a class="btn primary" href="#try">Try the demo ↓</a><a class="btn" href="https://github.com/austin1144/rag-learning">View on GitHub ↗</a></div>
+</div></div>
+<section id="how"><div class="wrap">
+<div class="kicker">01 · How it works</div><h2>Two pipelines, one index.</h2>
+<div class="diagram">
+<span class="label">Ingestion</span><div class="flow" id="ingest"></div>
+<span class="label">Query</span><div class="flow" id="queryFlow"></div>
+</div>
+<div class="grid">
+<div class="card"><h3>Only embed what changed</h3><p>Wikipedia, DeepLearning.AI, Anthropic and OpenAI feed the index. Each refresh checks the version hint, conditional GET (304), cleaned text hash and chunk hashes in turn. Only new or edited chunks need fresh vectors.</p></div>
+<div class="card"><h3>Keep the index local</h3><p>FastEmbed runs <code>BAAI/bge-small-en-v1.5</code> on CPU via ONNX. Embedding needs no API call. One SQLite file stores pages, chunks, vectors and the keyword index with write-ahead logging enabled.</p></div>
+</div></div></section>
+<section id="retrieval"><div class="wrap">
+<div class="kicker">02 · Retrieval</div><h2>Meaning meets exact terms.</h2>
+<div class="grid"><div class="card"><h3>Vector search</h3><p>A question and a passage can use different words for the same idea. NumPy scans the normalized vectors and ranks them by dot product, equivalent here to cosine similarity.</p></div>
+<div class="card"><h3>Keyword search</h3><p>Exact terms like HNSW can be strong clues. SQLite FTS5 searches the chunk text and ranks matches with BM25.</p></div></div>
+<div class="card note"><h3>Reciprocal Rank Fusion</h3><p>Each list contributes <code>1 / (60 + rank)</code> for every chunk it returns. Adding those contributions rewards chunks that rank high in both lists without comparing raw scores. Claude uses the top chunks to write a cited answer.</p></div>
+</div></section>
+<section id="metrics"><div class="wrap">
+<div class="kicker">03 · Metrics</div><h2>What did retrieval find?</h2>
+<div class="grid"><div class="card"><h3>Page-level recall@5</h3><p>How often the expected page appeared in the first five results.</p><div id="recall" class="note"></div></div>
+<div class="card"><h3>Mean reciprocal rank</h3><p>How high the first chunk from the expected page ranked.</p><div id="mrr" class="note"></div></div></div>
+<div class="card note"><h3>Separation · top cosine similarity</h3>
+<div id="separation"></div>
+<p><span style="color:#ffb75c">Threshold 0.65</span> · Gap <b>0.32</b> · Split accuracy <b>1.00</b></p>
+<p>The <a class="accent" href="https://github.com/austin1144/rag-learning/blob/main/docs/DIFFICULTIES.md">evaluation notes ↗</a> added eight out-of-domain questions. The gap can shrink when retrieval degrades even while page recall stays saturated. The threshold was fitted on this set.</p></div>
+<div class="card note"><h3>Chunks over the 512-token limit</h3><div id="limits"></div><p>Switching from character counts to token counts cut oversized chunks from 194 to 7. The current target is 350 tokens per chunk with a configured maximum of 450.</p></div>
+<p class="note">Page-level recall is saturated on this author-written set. Finding the right page says little about whether the exact passage surfaced. Grading individual chunks would test that directly. <a href="https://github.com/austin1144/rag-learning/blob/main/docs/DIFFICULTIES.md">Read the evaluation notes ↗</a></p>
+</div></section>
+<section id="try"><div class="wrap">
+<div class="kicker">04 · Try it</div><h2>Trace a question.</h2>
+<div class="card">
+<div class="label"><span class="dot"></span>Simulated demo</div><p>Choose an example or type a related question. Rankings, cosine scores and answers are illustrative. Everything runs in this tab.</p>
+<form><input aria-label="Question" required maxlength="250" value="What is HNSW?"><button class="primary">Search →</button></form>
+<div class="choices" id="presets"></div>
+<p id="status" role="status" class="note"></p>
+<div id="results" hidden>
+<svg class="fan" viewBox="0 0 600 54" preserveAspectRatio="none" aria-hidden="true"><path d="M300 0C300 38 150 10 150 54M300 0C300 38 450 10 450 54"/><path class="pulse" d="M300 0C300 38 150 10 150 54M300 0C300 38 450 10 450 54"/></svg>
+<div class="grid"><div class="card"><h3>Vector search</h3><div id="vector"></div></div><div class="card"><h3>BM25 keyword search</h3><div id="keyword"></div></div></div>
+<div id="fusion" class="card" hidden><h3>↓ Fused ranking · RRF</h3><div id="ranked"></div></div>
+<div id="answer" class="card" hidden><h3>Cited answer</h3><p></p></div>
+</div></div></div></section>
+<section id="code"><div class="wrap">
+<div class="kicker">05 · Code</div><h2>Run it locally.</h2>
+<div class="choices" id="recipes"></div>
+<pre><code id="cli"></code></pre>
+<div class="row"><p id="hint"></p><button id="copy">Copy</button></div>
+</div></section>
+</main>
+<footer><div class="wrap row"><span>Python 3.12+ · Install with <code>uv sync</code></span><a href="#top">Back to top ↑</a><a href="https://github.com/austin1144/rag-learning">GitHub ↗</a><a href="https://github.com/austin1144/rag-learning/blob/main/LICENSE">MIT License</a></div></footer>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), reduced=matchMedia('(prefers-reduced-motion: reduce)');
+// Draw a projected wire mesh. The highlighted vertices move with the surface.
+const canvas=$('canvas'), ctx=canvas.getContext('2d');
+let w,h,last=0,visible=true,frame;
+function resize(){
+ const scale=Math.min(devicePixelRatio,2);
+ w=canvas.clientWidth;h=canvas.clientHeight;
+ canvas.width=w*scale;canvas.height=h*scale;
+ ctx.setTransform(scale,0,0,scale,0,0);
+ draw(0);
+}
+function draw(t){
+ const mobile=w<=760, left=mobile?-w*.08:w*.43, width=mobile?w*1.16:w*.65;
+ const X=x=>left+width*x;
+ ctx.clearRect(0,0,w,h);
+ for(let i=0;i<260;i++){
+  const x=(i*.618034)%1,y=(i*i*.01737)%1;
+  ctx.fillStyle='rgba(118,235,201,'+(.15+.3*Math.sin(i+t)**2)+')';
+  ctx.fillRect(X(x),h*y,1.4,1.4);
+ }
+ function point(x,z){
+  const peak=(a,b,c,d)=>Math.exp(-(((x-a)/c)**2+((z-b)/d)**2));
+  const height=.43*peak(.55,.38,.147,.26)+.24*peak(.29,.57,.125,.23)+.25*peak(.85,.63,.17,.27)
+   +.028*Math.sin(x*21+z*9+t)+.021*Math.cos(x*13-z*14+t*.7)+.008*Math.sin(x*49+z*22+t);
+  return [X(x),h*(.46+.47*z-height)];
+ }
+ const grad=ctx.createLinearGradient(left,0,left+width,0);
+ grad.addColorStop(0,'transparent');grad.addColorStop(.24,'#29bd98');grad.addColorStop(.56,'#73ffcb');grad.addColorStop(1,'#179779');
+ let prev=[];
+ for(let j=0;j<=60;j++){
+  const z=j/60, pts=[];
+  for(let i=0;i<=100;i++)pts.push(point(i/100,z));
+  ctx.beginPath();pts.forEach(([x,y])=>ctx.lineTo(x,y));
+  ctx.lineTo(X(1),h);ctx.lineTo(left,h);ctx.fillStyle='#081917';ctx.fill();
+  ctx.strokeStyle=grad;ctx.lineWidth=.85;ctx.globalAlpha=.72;
+  ctx.stroke();
+  if(j){
+   ctx.beginPath();pts.forEach(([x,y],i)=>{ctx.moveTo(x,y);ctx.lineTo(...prev[i])});
+   ctx.globalAlpha=.43;ctx.stroke();
+  }
+  ctx.globalAlpha=1;prev=pts;
+ }
+ const fade=ctx.createLinearGradient(0,.69*h,0,h);
+ fade.addColorStop(0,'transparent');fade.addColorStop(1,'#070d10');ctx.fillStyle=fade;ctx.fillRect(0,0,w,h);
+ const side=ctx.createLinearGradient(left,0,X(mobile?.16:.29),0);
+ side.addColorStop(0,'#070d10');side.addColorStop(1,'transparent');ctx.fillStyle=side;ctx.fillRect(left-1,0,width+1,h);
+ for(const [u,v,name] of [[.29,.57,'BM25'],[.55,.38,'Vector'],[mobile?.82:.77,.63,'RRF']]){
+  const [x,y]=point(u,v),top=y-(mobile?34:58);
+  ctx.strokeStyle='#7efcd1';ctx.fillStyle='#a1ffda';
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,top);ctx.stroke();
+  ctx.beginPath();ctx.arc(x,y,4,0,7);ctx.fill();
+  ctx.beginPath();ctx.arc(x,y,10+3*Math.sin(t*3+u*5),0,7);ctx.stroke();
+  ctx.font='12px monospace';ctx.textAlign='center';ctx.fillText(name,x,top-9);
+ }
+}
+function tick(now){
+ if(now-last>48){draw(now*.00052);last=now}
+ frame=requestAnimationFrame(tick);
+}
+function motion(){
+ cancelAnimationFrame(frame);
+ if(visible&&!reduced.matches)frame=requestAnimationFrame(tick);
+ else draw(0);
+}
+resize();addEventListener('resize',resize);reduced.addEventListener('change',motion);
+new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;motion()}).observe(canvas);
+if(!reduced.matches){
+ const start=performance.now();
+ function count(now){
+  const f=Math.min(1,Math.max(0,(now-start)/850));
+  $('#sources').textContent=Math.round(4*f);$('#dims').textContent=Math.round(384*f);
+  if(f<1)requestAnimationFrame(count);
+ }
+ requestAnimationFrame(count);
+}
+const paths=[
+'M12 2a10 10 0 1 0 .01 0M2 12h20M12 2Q3 12 12 22Q21 12 12 2',
+'M12 2v14m-6-6 6 6 6-6M3 16v5h18v-5',
+'M5 2h10l4 4v16H5ZM9 10h6M9 14h6M9 18h4',
+'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+'M3 16v-6m6 11V3m6 15V6m6 9V9',
+'M3 6C3 1 21 1 21 6S3 11 3 6V18C3 23 21 23 21 18V6M3 12C3 17 21 17 21 12',
+'M3 3h18v14H9l-6 5ZM8 9h8',
+'M2 4h4l10 16h6M2 20h4L16 4h6',
+'M4 4h16v16H4ZM8 12l3 3 6-7'
+];
+function node([title,caption,icon]){
+ return '<div class="node"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[icon]+'"/></svg>'+title+'<small>'+caption+'</small></div>';
+}
+const edge='<div class="edge"></div>';
+$('#ingest').innerHTML=[['Discover','4 sources',0],['Fetch politely','Conditional GET',1],['Parse','Markdown',2],['Chunk','By heading',3],['Embed locally','CPU · ONNX',4],['SQLite','Shared index',5]].map(node).join(edge);
+function branch(side){
+ const d='M0 50C60 50 40 25 100 25M0 50C60 50 40 75 100 75';
+ return '<svg class="branch '+side+'" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="'+d+'"/><path class="pulse" d="'+d+'"/></svg>';
+}
+$('#queryFlow').innerHTML=node(['Question','Search the index',6])+edge+'<div class="fork">'+branch('')+node(['Vector search','Cosine',4])+node(['BM25','SQLite FTS5',5])+branch('right')+'</div>'+edge+node(['Rank fusion','RRF · k = 60',7])+edge+node(['Claude','Cited answer',8]);
+function meters(id,rows,max=1){
+ $(id).innerHTML=rows.map(([name,value])=>'<div class="row"><span>'+name+'</span><code>'+value+'</code></div><div class="meter"><i style="width:'+100*parseFloat(value.replace('~',''))/max+'%"></i></div>').join('');
+}
+meters('#recall',[['Hybrid','1.00'],['Vector','1.00'],['Keyword','0.92']]);
+meters('#mrr',[['Hybrid','0.931'],['Vector','0.938'],['Keyword','~0.85']]);
+meters('#separation',[['In-domain','0.86'],['Out-of-domain','0.54']]);
+meters('#limits',[['Character chunking','9.4%'],['Token chunking','0.3%']],9.4);
+const reveal=new IntersectionObserver(entries=>entries.forEach(e=>{
+ if(e.isIntersecting){e.target.classList.remove('waiting');reveal.unobserve(e.target)}
+}));
+document.querySelectorAll('section .wrap').forEach(el=>{el.classList.add('waiting');reveal.observe(el)});
+// Each example has its own source passages and two illustrative orderings.
+const wiki='https://en.wikipedia.org/wiki/';
+const examples=[
+ {q:'What is HNSW?',match:/hnsw|hierarchical|neighbor|neighbour|graph/i,
+ chunks:[['Hierarchical navigable small world','A layered graph for approximate nearest-neighbor search.',wiki+'Hierarchical_navigable_small_world'],
+ ['Vector database','Vector indexes support similarity searches.',wiki+'Vector_database'],
+ ['HNSW · Graph layers','Search moves through layers of the graph.',wiki+'Hierarchical_navigable_small_world']],
+ answer:'HNSW stands for hierarchical navigable small world. It uses a layered graph to find approximate nearest neighbors [1]. A vector database can use this type of index for similarity search [2].'},
+ {q:'How does BM25 build on TF-IDF?',match:/bm25|tf.?idf|okapi/i,
+ chunks:[['Okapi BM25','Rank documents by their matches to query terms.',wiki+'Okapi_BM25'],
+ ['TF–IDF','Term frequency is weighted by inverse document frequency.',wiki+'Tf–idf'],
+ ['BM25 · Keyword retrieval','Exact terms help locate relevant chunks.',wiki+'Okapi_BM25']],
+ answer:'TF-IDF gives more weight to terms that are frequent in a document and rare across documents [2]. BM25 builds on that idea by limiting the benefit of repeated matches and accounting for document length [1].'},
+ {q:'How do you combine keyword and vector scores?',match:/hybrid|combin|fus(e|ion)|rrf|vector|keyword/i,
+ chunks:[['Contextual Retrieval','Combine semantic retrieval with lexical matches.','https://www.anthropic.com/research/contextual-retrieval'],
+ ['RAG learning · Architecture','Each list contributes 1 / (60 + rank).','https://github.com/austin1144/rag-learning/blob/main/docs/ARCHITECTURE.md'],
+ ['Okapi BM25','Keyword search ranks text by query terms.',wiki+'Okapi_BM25']],
+ answer:'Run vector and keyword searches as two retrieval paths [1]. This project combines their rankings with Reciprocal Rank Fusion. For each chunk, add 1 / (60 + rank) from each list where it appears, then sort by the total [2].'}
+];
+function button(parent,label,action){
+ const b=document.createElement('button');b.textContent=label;b.onclick=action;$(parent).append(b);return b;
+}
+const input=$('input');
+examples.forEach(ex=>button('#presets',ex.q,()=>{input.value=ex.q;$('form').requestSubmit()}));
+function hit(parent,chunk,score){
+ const el=document.createElement('div');el.className='hit';
+ el.innerHTML='<div class="row"><b>'+chunk[0]+'</b><span class="score">'+score+'</span></div><small>'+chunk[1]+'</small>';
+ $(parent).append(el);
+}
+let run=0;
+$('form').onsubmit=async event=>{
+ event.preventDefault();
+ const current=++run, q=input.value.trim();
+ const ex=examples.find(e=>e.match.test(q));
+ $('#results').hidden=!ex;
+ $('#status').textContent=ex?'Tracing the example “'+ex.q+'”':'Choose an example or ask about HNSW, BM25 or hybrid retrieval.';
+ if(!ex)return;
+ for(const id of ['#vector','#keyword','#ranked','#answer p'])$(id).replaceChildren();
+ $('#fusion').hidden=$('#answer').hidden=true;
+ const pause=ms=>reduced.matches?Promise.resolve():new Promise(resolve=>setTimeout(resolve,ms));
+ const vector=[0,1,2],keyword=[0,2,1];
+ const scores=[0,0,0];
+ for(let i=0;i<3;i++){
+  await pause(380);if(current!==run)return;
+  hit('#vector',ex.chunks[vector[i]],['0.89','0.81','0.72'][i]+' cos');
+  hit('#keyword',ex.chunks[keyword[i]],'Rank '+(i+1));
+  for(const list of [vector,keyword])scores[list[i]]+=1/(61+i);
+ }
+ await pause(450);if(current!==run)return;
+ $('#fusion').hidden=false;
+ const order=vector.slice().sort((a,b)=>scores[b]-scores[a]);
+ for(const index of order){
+  hit('#ranked',ex.chunks[index],scores[index].toFixed(5));
+  await pause(160);if(current!==run)return;
+ }
+ $('#answer').hidden=false;
+ const output=$('#answer p');
+ for(const part of ex.answer.split(/(\[\d\]|\s+)/)){
+  if(current!==run)return;
+  if(/^\[\d\]$/.test(part)){
+   const a=document.createElement('a');a.textContent=part;a.href=ex.chunks[Number(part[1])-1][2];output.append(a);
+  }else output.append(part);
+  await pause(13);
+ }
+ if(current===run)$('#status').textContent='Completed example · '+ex.q;
+};
+const recipes=[
+ ['Ingest','ingest','Crawl sources and update the local index.'],
+ ['Query','query "how does hybrid search work" --mode hybrid -k 6','Search the index without an API key.'],
+ ['Evaluate','eval','Measure retrieval against the labelled questions.'],
+ ['Ask with Claude','query "what is HNSW" --answer','Requires Claude credentials.']
+];
+recipes.forEach(([label,cmd,hint])=>{
+ const b=button('#recipes',label,()=>{
+  document.querySelectorAll('#recipes button').forEach(el=>{
+   el.classList.toggle('active',el===b);el.setAttribute('aria-pressed',el===b);
+  });
+  $('#cli').textContent='uv run python -m rag_kb '+cmd;$('#hint').textContent=hint;$('#copy').textContent='Copy';
+ });
+});
+$('#recipes button').click();
+$('#copy').onclick=async()=>{
+ let ok=false;
+ try{await navigator.clipboard.writeText($('#cli').textContent);ok=true}
+ catch{
+  const range=document.createRange();range.selectNodeContents($('#cli'));
+  getSelection().removeAllRanges();getSelection().addRange(range);
+  ok=document.execCommand('copy');
+ }
+ $('#copy').textContent=ok?'Copied ✓':'Select and copy';
+};
+</script>
+</body>
+</html>
