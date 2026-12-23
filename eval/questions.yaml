@@ -1,12 +1,18 @@
-# Retrieval evaluation set. Each question names the page(s) that should be retrieved to answer it,
-# as a substring of the URL (gold). A retrieval is correct if a chunk from a gold page is in the
-# top k. Run with: uv run python -m rag_kb eval
+# Retrieval evaluation set. Run with: uv run python -m rag_kb eval
 #
-# Honest limitation: these questions were written by the project author with the indexed corpus in
-# mind, so the set measures "can the retriever find the page I know is there", not "does the KB
-# answer real users' questions". Add your own questions, and label ones the KB should NOT be able
-# to answer, to measure that too.
+#   questions  each names the page(s) that should be retrieved to answer it, as a substring of the
+#              URL (gold). A retrieval is correct if a chunk from a gold page is in the top k.
+#   negatives  questions the KB should NOT be able to answer (out of domain). They have no gold
+#              page; they measure separation - whether the top similarity for an in-domain question
+#              sits clearly above an out-of-domain one, which is what an abstention threshold reads.
+#              Page-level recall@5 saturates at 1.00 here, so it can no longer rank changes;
+#              separation does not saturate and is the discriminating signal.
+#
+# Honest limitation: the positive questions were written by the project author with the indexed
+# corpus in mind, so they measure "can the retriever find the page I know is there", not "does the
+# KB answer real users' questions".
 
+questions:
 - q: By how much did contextual embeddings reduce the retrieval failure rate?
   gold: ["anthropic.com/research/contextual-retrieval"]
 - q: How do you combine BM25 keyword scores with embedding similarity in a RAG pipeline?
@@ -55,3 +61,14 @@
   gold: ["guides/embeddings"]
 - q: How can you improve the accuracy of an LLM application with retrieval and fine-tuning?
   gold: ["guides/optimizing-llm-accuracy", "guides/retrieval"]
+
+# Out-of-domain: a RAG/IR knowledge base should score these low and abstain rather than answer.
+negatives:
+- q: What temperature should I roast a whole chicken at and for how long?
+- q: Who won the 2014 FIFA World Cup final and what was the score?
+- q: How do I change the brake pads on a 2008 Honda Civic?
+- q: What are the symptoms of vitamin D deficiency?
+- q: What is the capital of Australia and its population?
+- q: How do I get a wine stain out of a cotton shirt?
+- q: What chords are in the key of G major on a guitar?
+- q: When is the best time of year to plant tomato seedlings outdoors?

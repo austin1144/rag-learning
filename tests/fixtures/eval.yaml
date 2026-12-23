@@ -1,0 +1,22 @@
+# Questions for the hermetic retrieval-quality gate, against tests/fixtures/corpus.yaml.
+# Same format as eval/questions.yaml. Positives are paraphrased (not copied from the page) so the
+# gate exercises semantic matching, not string overlap.
+questions:
+- q: How does a keyword ranking function discount very long documents when scoring them?
+  gold: ["fixtures/bm25"]
+- q: Why does normalising embeddings to unit length turn a similarity score into a plain dot product?
+  gold: ["fixtures/cosine"]
+- q: Which graph index uses sparse upper layers for long hops and dense lower layers to refine a nearest-neighbour search?
+  gold: ["fixtures/hnsw"]
+- q: What goes wrong when the passages you embed are too large or too small?
+  gold: ["fixtures/chunking"]
+- q: How do you merge a vector search and a keyword search when their scores are not comparable?
+  gold: ["fixtures/rrf"]
+- q: How can reusing an unchanging prompt prefix lower the cost and latency of repeated requests?
+  gold: ["fixtures/prompt-caching"]
+
+negatives:
+- q: What temperature should I roast a whole chicken at and for how long?
+- q: Who won the 2014 FIFA World Cup final and what was the score?
+- q: How do I change the brake pads on a 2008 Honda Civic?
+- q: What is the capital of Australia and its population?

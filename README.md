@@ -151,9 +151,13 @@ Software:
 ## Status
 
 Proof of concept. Crawling, incremental indexing, hybrid search, answer generation, a retrieval
-evaluation harness and the app have been run end to end. The current eval set (24 questions, graded
-at the page level) is saturated — hybrid and vector both reach recall@5 = 1.00 at this corpus size —
-so the next step is a harder, chunk-level eval. See the open items in
+evaluation harness and the app have been run end to end. Page-level recall saturates on this corpus
+(hybrid and vector both reach recall@5 = 1.00), so the eval also measures **separation**: the gap
+between the top similarity on in-domain questions and on out-of-domain ones (0.86 vs 0.54 here,
+threshold 0.65 splitting them cleanly). Unlike page recall this does not saturate, and it is what an
+abstention threshold would read. A GitHub Actions workflow runs the test suite on every PR to
+`main`, including a hermetic retrieval-quality gate (a real index built from a fixture corpus) that
+fails if recall or separation regresses. See the open items in
 [docs/DIFFICULTIES.md](docs/DIFFICULTIES.md) and the roadmap in
 [docs/TARGET_ARCHITECTURE.md](docs/TARGET_ARCHITECTURE.md).
 
