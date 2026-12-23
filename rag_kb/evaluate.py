@@ -36,7 +36,7 @@ from pathlib import Path
 
 import yaml
 
-from .config import ROOT
+from .config import ABSTAIN_THRESHOLD, ROOT
 from .embeddings import Embedder
 from .retrieval import Retriever
 from .store import Store
@@ -84,10 +84,10 @@ def _first_gold_rank(hits, gold: list[str]) -> int | None:
 
 
 def _top_similarity(retriever: Retriever, query: str) -> float | None:
-    """The best dense cosine similarity for a query, independent of any gold label. This is the
-    signal an abstention threshold would read."""
-    hits = retriever.search(query, k=1, mode="vector")
-    return hits[0].similarity if hits and hits[0].similarity is not None else None
+    """The best dense cosine similarity for a query, independent of any gold label. The abstention
+    gate at serve time reads this exact signal (Retriever.top_similarity), so the threshold is fitted
+    and enforced on the same number."""
+    return retriever.top_similarity(query)
 
 
 def _best_threshold(pos: list[float], neg: list[float]) -> dict:
@@ -155,6 +155,22 @@ def evaluate(
     pos_sims = [s for q in gradeable if (s := _top_similarity(retriever, q.q)) is not None]
     neg_sims = [s for q in negatives if (s := _top_similarity(retriever, q)) is not None]
     abstention = _best_threshold(pos_sims, neg_sims)
+    # Performance at the threshold actually shipped (config.ABSTAIN_THRESHOLD), not just the best-fit
+    # one: false_abstain = in-domain questions it would wrongly refuse; false_answer = out-of-domain
+    # ones it would wrongly answer. This is what the running system does, so it is what to watch.
+    configured = None
+    if pos_sims or neg_sims:
+        false_abstain = sum(1 for s in pos_sims if s < ABSTAIN_THRESHOLD)
+        false_answer = sum(1 for s in neg_sims if s >= ABSTAIN_THRESHOLD)
+        configured = {
+            "threshold": ABSTAIN_THRESHOLD,
+            "false_abstain": false_abstain,
+            "false_answer": false_answer,
+            "n_pos": len(pos_sims),
+            "n_neg": len(neg_sims),
+        }
+        if abstention:
+            abstention["configured"] = configured
 
     log(f"\nEvaluated {len(gradeable)} questions ({len(ungradeable)} ungradeable, gold page not indexed).\n")
     header = f"{'mode':9}" + "".join(f"  recall@{k:<3}" for k in ks) + "   MRR"
@@ -169,6 +185,11 @@ def evaluate(
         log(f"\nAbstention ({a['n_pos']} in-domain vs {a['n_neg']} out-of-domain questions):")
         log(f"  top cosine similarity   in-domain {a['mean_pos']:.3f}   out-of-domain {a['mean_neg']:.3f}   gap {a['separation']:.3f}")
         log(f"  best threshold {a['threshold']:.3f} splits them with accuracy {a['accuracy']:.2f}")
+    if configured:
+        c = configured
+        log(f"  at the configured threshold {c['threshold']:.2f}: "
+            f"{c['false_abstain']}/{c['n_pos']} in-domain wrongly refused, "
+            f"{c['false_answer']}/{c['n_neg']} out-of-domain wrongly answered")
     elif negatives:
         log("\nAbstention: could not score (no in-domain or no out-of-domain similarities).")
 

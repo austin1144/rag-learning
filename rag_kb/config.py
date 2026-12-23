@@ -31,6 +31,15 @@ EMBEDDING_MODEL = os.environ.get("RAG_KB_EMBEDDING_MODEL", "BAAI/bge-small-en-v1
 # Model that writes the answer from the retrieved chunks.
 ANSWER_MODEL = os.environ.get("RAG_KB_ANSWER_MODEL", "claude-opus-5-6")
 
+# Abstention gate. If the single best dense cosine similarity for a question is below this, the KB
+# treats the question as out of its domain: it does not let Claude write an answer (which would be a
+# confident guess from irrelevant excerpts) and the app flags low confidence instead. This is the
+# exact signal and threshold measured by `python -m rag_kb eval` (separation): on this corpus and
+# embedding model, in-domain questions score ~0.86 and out-of-domain ~0.54, and 0.65 separated them
+# at accuracy 1.00. Re-run eval and re-set this if the corpus or the embedding model changes - the
+# threshold is specific to both. Set RAG_KB_ABSTAIN_THRESHOLD=0 to disable the gate.
+ABSTAIN_THRESHOLD = float(os.environ.get("RAG_KB_ABSTAIN_THRESHOLD", "0.65"))
+
 # Bump this whenever parsing or chunking code changes what a stored chunk looks like. Content hashes
 # only detect changes on the website; this is how a change in *our* code triggers a re-index.
 PIPELINE_VERSION = "3"

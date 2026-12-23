@@ -5,8 +5,8 @@ from collections.abc import Iterator
 
 import anthropic
 
-from .config import ANSWER_MODEL
-from .retrieval import Hit
+from .config import ABSTAIN_THRESHOLD, ANSWER_MODEL
+from .retrieval import Hit, in_domain
 
 SYSTEM = """You answer questions for someone who is learning about retrieval-augmented generation (RAG), \
 using excerpts retrieved from their personal knowledge base (Wikipedia, DeepLearning.AI, Anthropic and OpenAI pages).
@@ -23,6 +23,16 @@ class GenerationUnavailable(Exception):
     """Raised with a message suitable for showing to the user."""
 
 
+def abstention_message(confidence: float | None, threshold: float = ABSTAIN_THRESHOLD) -> str:
+    conf = f"{confidence:.2f}" if confidence is not None else "n/a"
+    return (
+        f"I don't have indexed material that confidently answers this "
+        f"(retrieval confidence {conf}, below the {threshold:.2f} threshold), so I won't guess from "
+        "unrelated excerpts. The closest matches are shown below; they may not be relevant. "
+        "Try rephrasing, or add a source that covers this topic."
+    )
+
+
 def build_context(hits: list[Hit]) -> str:
     return "\n\n".join(
         f'<excerpt number="{i}" source="{h.source}" url="{h.url}" last_changed="{h.last_changed}">\n'
@@ -31,7 +41,20 @@ def build_context(hits: list[Hit]) -> str:
     )
 
 
-def answer_stream(question: str, hits: list[Hit], model: str = ANSWER_MODEL) -> Iterator[str]:
+def answer_stream(
+    question: str,
+    hits: list[Hit],
+    model: str = ANSWER_MODEL,
+    *,
+    confidence: float | None = None,
+    abstain_threshold: float = ABSTAIN_THRESHOLD,
+) -> Iterator[str]:
+    # Abstention gate: if retrieval is out of domain, don't let the model answer from irrelevant
+    # excerpts. This runs before any API call, so a low-confidence query costs nothing and cannot
+    # produce a confident hallucination. Pass confidence=None (the default) to skip the gate.
+    if not in_domain(confidence, abstain_threshold):
+        yield abstention_message(confidence, abstain_threshold)
+        return
     try:
         client = anthropic.Anthropic()  # ANTHROPIC_API_KEY, or the profile from `ant auth login`
         with client.beta.messages.stream(

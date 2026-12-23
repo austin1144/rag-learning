@@ -214,12 +214,33 @@ every PR to `main`; `tests/test_eval.py` builds a real index from a six-page fix
 in-/out-of-domain separation collapses — a retrieval regression gate that needs no crawled data and
 no network. Chunk-level grading is still the right *next* step once a retrieval change needs it.
 
-### 17. The knowledge base does not know what it lacks
+### 17. The knowledge base does not know what it lacks (now addressed)
 
-Asking about reciprocal rank fusion returns loosely related information-retrieval chunks, because no
-indexed page covers it. Retrieval always returns its top k. The answer prompt tells the model to say
-when the excerpts do not contain the answer, but **open:** there is no similarity threshold or
-"nothing relevant found" state in the retriever.
+Asking about something no indexed page covers returned loosely related chunks, because retrieval
+always returns its top k. The answer prompt told the model to say when the excerpts do not contain
+the answer, but there was no hard gate — a confident answer from irrelevant excerpts was one weak
+model moment away.
+
+**Fixed with an abstention gate.** The separation measurement (entry 16) gave a signal that actually
+separates in-domain from out-of-domain questions: the top dense cosine similarity. `config.py` now
+holds `ABSTAIN_THRESHOLD` (0.65, the value the eval found separates the two at accuracy 1.00), and:
+
+- `Retriever.top_similarity(query)` returns that signal — **the same number the eval fits the
+  threshold on, so what is measured is what is enforced**;
+- `answer_stream` refuses to call Claude when confidence is below the threshold (so a low-confidence
+  query costs no API call and cannot produce a confident hallucination), yielding a plain "I don't
+  have indexed material for this" instead;
+- the CLI prints the confidence and an in/out-of-domain verdict; the app shows a low-confidence
+  banner and skips generation, still showing the weak matches clearly labelled;
+- `python -m rag_kb eval` now also reports performance **at the configured threshold** (how many
+  in-domain questions it would wrongly refuse, how many out-of-domain it would wrongly answer),
+  currently 0/24 and 0/8 — so the number the system runs on is the number measured, not a best-fit
+  one you never ship.
+
+The threshold is specific to this corpus and embedding model; the eval reports the current best cut,
+so re-running it after a model or corpus change is how you re-tune. A single cut is still blunt — a
+two-threshold "answer / unsure / abstain" band and a cross-encoder reranker (TARGET_ARCHITECTURE I8)
+remain sensible next steps.
 
 ### 18. Answer generation was untested during the first build (since verified)
 

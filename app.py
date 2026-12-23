@@ -5,11 +5,11 @@ import json
 
 import streamlit as st
 
-from rag_kb.config import ANSWER_MODEL, load_config
+from rag_kb.config import ABSTAIN_THRESHOLD, ANSWER_MODEL, load_config
 from rag_kb.embeddings import Embedder
 from rag_kb.generate import GenerationUnavailable, answer_stream
 from rag_kb.indexer import run_ingest
-from rag_kb.retrieval import Retriever
+from rag_kb.retrieval import Retriever, in_domain
 from rag_kb.store import Store
 
 st.set_page_config(page_title="RAG knowledge base", layout="wide")
@@ -63,11 +63,21 @@ with search_tab:
     if question:
         st.subheader(question)
         hits = retriever.search(question, k=k, sources=sources or None, mode=mode)
+        confidence = retriever.top_similarity(question, sources or None)
+        low_confidence = not in_domain(confidence)
         if not hits:
             st.warning("Nothing was retrieved. Check that the index is not empty and that at least one source is selected.")
+        elif low_confidence:
+            # Out of domain: don't let Claude answer from irrelevant excerpts. Say so, show the weak
+            # matches labelled, and skip the API call.
+            st.warning(
+                f"⚠️ This looks outside what's indexed — retrieval confidence {confidence:.2f}, below the "
+                f"{ABSTAIN_THRESHOLD:.2f} threshold. No answer was written; the closest matches are shown "
+                "below but may not be relevant. Try rephrasing, or add a source that covers this."
+            )
         elif generate:
             try:
-                st.write_stream(answer_stream(question, hits))
+                st.write_stream(answer_stream(question, hits, confidence=confidence))
                 st.caption(f"Written by an AI model ({ANSWER_MODEL}) from the excerpts below. It can be wrong; check the sources.")
             except GenerationUnavailable as e:
                 st.warning(
