@@ -5,6 +5,8 @@ DeepLearning.AI, Anthropic and OpenAI, keeps its index up to date incrementally,
 questions from it in a Streamlit app. It is written to be read: no RAG framework, one short module
 per stage.
 
+**[Live demo / interactive architecture ↗](https://austin1144.github.io/rag-learning/)**
+
 ```mermaid
 flowchart LR
     subgraph Ingestion["Ingestion (scheduled or on demand)"]
