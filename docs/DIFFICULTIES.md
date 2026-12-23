@@ -176,10 +176,12 @@ indexed page covers it. Retrieval always returns its top k. The answer prompt te
 when the excerpts do not contain the answer, but **open:** there is no similarity threshold or
 "nothing relevant found" state in the retriever.
 
-### 18. Answer generation is untested on this machine
+### 18. Answer generation was untested during the first build (since verified)
 
 No Claude credentials were available during the build, so the answer step (`generate.py`) has not
 been run against the API. What was verified: the request parameters exist in the installed SDK, and
 the app degrades to showing excerpts when credentials are missing. That check found a real bug: with
 no credentials the SDK raises a plain `TypeError`, which the first version did not catch, so the app
 crashed instead of showing the excerpts.
+
+**Later.** With a key configured, a test question returned a streamed answer with `[n]` citations.

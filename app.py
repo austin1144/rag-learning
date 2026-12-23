@@ -65,6 +65,7 @@ with search_tab:
         elif generate:
             try:
                 st.write_stream(answer_stream(question, hits))
+                st.caption(f"Written by an AI model ({ANSWER_MODEL}) from the excerpts below. It can be wrong; check the sources.")
             except GenerationUnavailable as e:
                 st.warning(
                     f"{e}\n\nThe retrieved excerpts are shown below. To get written answers, run `ant auth login` "
