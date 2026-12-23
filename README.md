@@ -113,6 +113,11 @@ To report a security problem, open an issue on this repository without including
 - The code was written with the help of an AI coding assistant (Claude Code) and reviewed by the
   author.
 
+## License
+
+Released under the [MIT License](LICENSE). Note that the MIT License covers this code only, not the
+crawled content, which remains under the licences of its original sources (see the disclaimer above).
+
 ## References
 
 Content sources read by the crawler (not redistributed here):
