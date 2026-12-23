@@ -42,7 +42,10 @@ with st.sidebar:
             hide_index=True,
         )
     else:
-        st.info("The index is empty. Run an update to crawl the sources.")
+        st.info(
+            "The index is empty. Get the prebuilt one with `python -m rag_kb fetch-db` "
+            "(no crawl, no API key), then restart — or click *Update index now* to crawl the sources yourself."
+        )
     if st.button("Update index now", help="Incremental: only new or changed pages are fetched and embedded."):
         with st.status("Checking the sources for changes...", expanded=True) as status:
             results = run_ingest(cfg, store, only=sources or None, embedder=embedder, log=st.write)

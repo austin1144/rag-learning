@@ -36,12 +36,25 @@ Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 ```bash
 uv sync
 
-# Crawl and index (first run: a few minutes; downloads a small embedding model once)
+# Get the prebuilt index — no crawl, no API key (recommended; ~14 MB from the latest release)
+uv run python -m rag_kb fetch-db
+
+# ...or build it yourself (first run: a few minutes; downloads a small embedding model once)
 uv run python -m rag_kb ingest
 
 # Ask questions in the browser
 uv run streamlit run app.py
 ```
+
+`fetch-db` downloads the ready-made SQLite index from the latest [GitHub release](https://github.com/austin1144/rag-learning/releases/latest)
+and verifies its checksum, so you can query straight away without re-crawling the sources. What needs
+what:
+
+| Capability | Needs a crawl? | Needs the embedding model? | Needs a Claude API key? |
+|---|---|---|---|
+| Keyword (BM25) search | no (use `fetch-db`) | no | no |
+| Vector / hybrid search | no (use `fetch-db`) | yes — downloaded once, automatically | no |
+| A written, cited answer | no | — | **yes** |
 
 The app has four tabs: **Ask** (search and a cited answer), **What's new** (pages added or changed
 most recently), **Indexed pages**, and **Update history** (what each refresh did).

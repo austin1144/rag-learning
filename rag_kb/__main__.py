@@ -26,8 +26,16 @@ def main() -> None:
     p = sub.add_parser("eval", help="measure retrieval quality against eval/questions.yaml (no API calls)")
     p.add_argument("--mode", action="append", choices=["hybrid", "vector", "keyword"])
     p.add_argument("--json", help="also write the full results to this path")
+    p = sub.add_parser("fetch-db", help="download the prebuilt index from the latest GitHub release (no crawl needed)")
+    p.add_argument("--force", action="store_true", help="overwrite an existing index")
     sub.add_parser("stats", help="what is in the index and what the last runs did")
     args = parser.parse_args()
+
+    if args.cmd == "fetch-db":
+        from .release import fetch_db
+
+        fetch_db(force=args.force)
+        return
 
     store = Store()
     if args.cmd == "ingest":
