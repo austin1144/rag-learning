@@ -161,7 +161,16 @@ the heading path.
 - **The retrieval metric did not move.** recall@5 stayed 1.00 for hybrid and vector; MRR ~0.93.
   The fix embeds text that was previously truncated away, but the page-level eval is saturated and
   cannot show it. This is the measure-first discipline working as intended: the change is kept on
-  correctness grounds, and the eval is flagged for hardening before further chunking changes.
+  correctness grounds.
+- **The eval was then hardened with a non-saturating axis: separation.** Page recall cannot rank
+  changes once it reads 1.00, so the eval now also reports the gap between the top dense similarity
+  on in-domain questions and on eight out-of-domain ones it should not answer (in-domain 0.86,
+  out-of-domain 0.54, gap 0.32; one threshold at 0.65 splits them with accuracy 1.00). That gap is
+  the signal an abstention threshold (DIFFICULTIES 17) reads, and it degrades when retrieval does.
+  A GitHub Actions workflow runs the suite on every PR to `main`, including a hermetic
+  retrieval-quality gate (`tests/test_eval.py`, a real index over a fixture corpus) that fails on a
+  recall or separation regression — so a bad retrieval change is caught before it reaches `main`.
+  Chunk-level grading (C2) remains the next step when a change needs that finer signal.
 - **C6 is visible but not yet judged.** "How does prompt caching work" returns six chunks from one
   page, which is correct for that question. "What is hybrid search" returns five pages in six
   results. The current eval is page-level and saturated, so it does not judge this.

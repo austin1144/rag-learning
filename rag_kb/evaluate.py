@@ -1,17 +1,31 @@
 """Retrieval evaluation. No API calls: this measures the retriever, not the generator.
 
-A small labelled set lives in eval/questions.yaml. Each question names the page(s) that should be
-retrieved to answer it (by a substring of the URL). A retrieval counts as correct for recall@k if a
-chunk from a gold page is in the top k. We report:
+A small labelled set lives in eval/questions.yaml. It has two parts:
 
-  recall@k  share of questions whose gold page is in the top k           (did we find it at all?)
-  MRR       mean of 1/rank of the first gold chunk                        (how high did it rank?)
+  questions   each names the page(s) that should be retrieved to answer it (by a substring of the
+              URL, 'gold'). A retrieval is correct for recall@k if a chunk from a gold page is in
+              the top k.
+  negatives   questions the KB should NOT be able to answer (out of domain). They have no gold
+              page; they exist to measure whether the retriever can tell "I have this" from "I
+              don't", which page-level recall cannot.
+
+We report:
+
+  recall@k    share of questions whose gold page is in the top k           (did we find it at all?)
+  MRR         mean of 1/rank of the first gold chunk                       (how high did it rank?)
+  separation  gap between the top cosine similarity on in-domain questions and on out-of-domain
+              ones, plus the single threshold that best splits them and its accuracy
+              (can a score threshold decide when to abstain?)
 
 MRR (mean reciprocal rank) rewards putting the right chunk near the top, which matters because only
 the top few chunks are shown to the model.
 
-A question whose gold page is not in the index is 'ungradeable' and excluded, so a stale label never
-silently counts as a miss.
+Why separation matters: on this corpus page-level recall@5 saturates at 1.00 for the dense modes, so
+it can no longer tell a good change from a bad one. Separation does not saturate - it measures a
+different axis (precision of the score, not coverage) and is what an abstention threshold keys on.
+
+A positive question whose gold page is not in the index is 'ungradeable' and excluded, so a stale
+label never silently counts as a miss.
 """
 from __future__ import annotations
 
@@ -45,9 +59,21 @@ class ModeScore:
     mrr: float = 0.0
 
 
-def load_questions(path: Path = EVAL_FILE) -> list[Question]:
+def load_eval(path: Path = EVAL_FILE) -> tuple[list[Question], list[str]]:
+    """Return (positive questions, negative questions). Accepts either a bare list of positives
+    (the old format) or a mapping with `questions:` and optional `negatives:`."""
     raw = yaml.safe_load(path.read_text())
-    return [Question(q=item["q"], gold=list(item["gold"])) for item in raw]
+    if isinstance(raw, list):
+        items, negatives = raw, []
+    else:
+        items = raw.get("questions", [])
+        negatives = [n["q"] if isinstance(n, dict) else n for n in raw.get("negatives", [])]
+    questions = [Question(q=item["q"], gold=list(item["gold"])) for item in items]
+    return questions, negatives
+
+
+def load_questions(path: Path = EVAL_FILE) -> list[Question]:
+    return load_eval(path)[0]
 
 
 def _first_gold_rank(hits, gold: list[str]) -> int | None:
@@ -55,6 +81,39 @@ def _first_gold_rank(hits, gold: list[str]) -> int | None:
         if any(g in h.url for g in gold):
             return i
     return None
+
+
+def _top_similarity(retriever: Retriever, query: str) -> float | None:
+    """The best dense cosine similarity for a query, independent of any gold label. This is the
+    signal an abstention threshold would read."""
+    hits = retriever.search(query, k=1, mode="vector")
+    return hits[0].similarity if hits and hits[0].similarity is not None else None
+
+
+def _best_threshold(pos: list[float], neg: list[float]) -> dict:
+    """Pick the single cosine-similarity cut that best separates in-domain (answer: above) from
+    out-of-domain (abstain: below), and report how well it does. A classic max-balanced-accuracy
+    sweep over the midpoints between observed scores."""
+    if not pos or not neg:
+        return {}
+    mean_pos, mean_neg = sum(pos) / len(pos), sum(neg) / len(neg)
+    candidates = sorted(set(pos + neg))
+    cuts = [(candidates[i] + candidates[i + 1]) / 2 for i in range(len(candidates) - 1)]
+    cuts = cuts or [(mean_pos + mean_neg) / 2]
+    best = max(
+        cuts,
+        key=lambda t: (sum(1 for s in pos if s >= t) + sum(1 for s in neg if s < t)),
+    )
+    correct = sum(1 for s in pos if s >= best) + sum(1 for s in neg if s < best)
+    return {
+        "mean_pos": mean_pos,
+        "mean_neg": mean_neg,
+        "separation": mean_pos - mean_neg,
+        "threshold": best,
+        "accuracy": correct / (len(pos) + len(neg)),
+        "n_pos": len(pos),
+        "n_neg": len(neg),
+    }
 
 
 def evaluate(
@@ -67,7 +126,7 @@ def evaluate(
     log: Callable[[str], None] = print,
 ) -> dict:
     retriever = Retriever(store, embedder)
-    questions = load_questions(path)
+    questions, negatives = load_eval(path)
     indexed_urls = [d["url"] for d in store.documents()]
 
     gradeable: list[Question] = []
@@ -92,6 +151,11 @@ def evaluate(
             mrr=sum(1 / r for r in ranks if r) / n if n else 0.0,
         )
 
+    # Abstention: top dense similarity on in-domain vs out-of-domain questions.
+    pos_sims = [s for q in gradeable if (s := _top_similarity(retriever, q.q)) is not None]
+    neg_sims = [s for q in negatives if (s := _top_similarity(retriever, q)) is not None]
+    abstention = _best_threshold(pos_sims, neg_sims)
+
     log(f"\nEvaluated {len(gradeable)} questions ({len(ungradeable)} ungradeable, gold page not indexed).\n")
     header = f"{'mode':9}" + "".join(f"  recall@{k:<3}" for k in ks) + "   MRR"
     log(header)
@@ -100,11 +164,19 @@ def evaluate(
         s = scores[mode]
         log(f"{mode:9}" + "".join(f"   {s.recall[k]:.2f}   " for k in ks) + f"  {s.mrr:.3f}")
 
-    misses = [q for q, r in per_question.items() if r is None or r > max(ks) // 1]
-    if misses:
-        log("\nHybrid misses (gold not in top %d):" % top)
-        for q, r in sorted(per_question.items(), key=lambda kv: (kv[1] is not None, kv[1] or 0)):
-            if r is None:
+    if abstention:
+        a = abstention
+        log(f"\nAbstention ({a['n_pos']} in-domain vs {a['n_neg']} out-of-domain questions):")
+        log(f"  top cosine similarity   in-domain {a['mean_pos']:.3f}   out-of-domain {a['mean_neg']:.3f}   gap {a['separation']:.3f}")
+        log(f"  best threshold {a['threshold']:.3f} splits them with accuracy {a['accuracy']:.2f}")
+    elif negatives:
+        log("\nAbstention: could not score (no in-domain or no out-of-domain similarities).")
+
+    if per_question:
+        misses = {q: r for q, r in per_question.items() if r is None}
+        if misses:
+            log("\nHybrid misses (gold not in top %d):" % top)
+            for q in misses:
                 log(f"  [not found] {q}")
     if ungradeable:
         log("\nUngradeable (gold page not in the index - fix the label or crawl the page):")
@@ -116,6 +188,7 @@ def evaluate(
         "n_ungradeable": len(ungradeable),
         "ks": list(ks),
         "modes": {m: {"n": s.n, "recall": s.recall, "mrr": s.mrr} for m, s in scores.items()},
+        "abstention": abstention,
         "hybrid_ranks": per_question,
     }
 

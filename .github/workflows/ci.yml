@@ -1,0 +1,38 @@
+name: CI
+
+# Quality gate for pull requests to main. Runs the test suite, which includes the retrieval-quality
+# gate in tests/test_eval.py: that builds a real index from the fixture corpus with the real
+# embedding model and fails if retrieval regresses (recall or in-/out-of-domain separation drops).
+# The model download is cached between runs so only the first run pays for it.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Cache the embedding model
+        uses: actions/cache@v4
+        with:
+          path: data/models
+          key: fastembed-bge-small-en-v1.5
+
+      - name: Install dependencies
+        run: uv sync --dev
+
+      - name: Run tests (includes the retrieval-quality gate)
+        run: uv run pytest -q

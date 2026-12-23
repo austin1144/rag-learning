@@ -191,8 +191,7 @@ keyword alone is weaker (recall@5 = 0.92, MRR ~0.85). Two honest findings:
 
 1. **The eval is saturated.** With 24 distinct topics over ~2,000 chunks, finding the right *page*
    in the top 5 is easy, so the metric is near 1.00 and cannot distinguish chunking or fusion
-   changes. The next step is a harder eval: grade at the chunk level (did the *specific* answer
-   chunk rank high), and add questions the KB should not be able to answer (see entry 17).
+   changes.
 2. **Hybrid did not beat vector here** — vector-only MRR (0.938) is a hair above hybrid (0.931),
    because the weaker keyword arm dilutes the fusion on these questions. Hybrid earns its place on
    exact-term queries (identifiers, code) and larger corpora, neither of which this eval stresses.
@@ -201,6 +200,19 @@ keyword alone is weaker (recall@5 = 0.92, MRR ~0.85). Two honest findings:
 The questions were written by the author with the corpus in mind, so the set measures "can the
 retriever find a page I know is there", not real user questions. That is a weaker claim than it
 looks, and it is noted at the top of the eval file.
+
+**Hardening (what was done about the saturation).** Rather than reach first for chunk-level grading
+(which needs brittle per-chunk gold labels), the eval now measures a different, non-saturating axis:
+**separation**. It adds `negatives` — eight out-of-domain questions (cooking, football, car repair)
+the KB should *not* answer — and reports the gap between the top dense cosine similarity on
+in-domain vs out-of-domain questions, the single threshold that best splits them, and that split's
+accuracy. On the live corpus: in-domain 0.86, out-of-domain 0.54, gap 0.32, threshold 0.65,
+accuracy 1.00. This is the signal an abstention threshold (entry 17) would key on, and it moves when
+retrieval degrades even though page recall cannot. A GitHub Actions workflow runs the test suite on
+every PR to `main`; `tests/test_eval.py` builds a real index from a six-page fixture corpus
+(`tests/fixtures/`) with the real embedding model and fails if recall@3 drops below 1.00 or the
+in-/out-of-domain separation collapses — a retrieval regression gate that needs no crawled data and
+no network. Chunk-level grading is still the right *next* step once a retrieval change needs it.
 
 ### 17. The knowledge base does not know what it lacks
 

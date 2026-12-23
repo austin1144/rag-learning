@@ -1,0 +1,78 @@
+# A tiny, self-authored corpus for the hermetic retrieval-quality gate (tests/test_eval.py).
+# The real crawled index (~76 pages) is not in the repo - it is large and rebuilt by crawling - so
+# CI cannot evaluate against it. These six short pages, embedded with the real model, let the gate
+# catch a code regression (a broken RRF fusion, tokenizer, or keyword query) deterministically and
+# without network crawling. The text is original and deliberately plain; it is not a knowledge
+# source, only a retrieval target. Each page covers a distinct topic so questions map to one page.
+docs:
+- url: "fixtures/bm25"
+  title: "Okapi BM25 ranking"
+  md: |
+    # Okapi BM25 ranking
+
+    BM25 is a bag-of-words ranking function used by search engines to score how well a document
+    matches a query. It extends TF-IDF with two ideas. Term-frequency saturation means that after a
+    word appears several times in a document, further occurrences add little to the score, governed
+    by the k1 parameter. Length normalisation, governed by b, discounts long documents so they do
+    not win simply by containing more words. BM25 needs no training and runs over an inverted index,
+    which makes it a strong, cheap keyword baseline for lexical matching.
+
+- url: "fixtures/cosine"
+  title: "Cosine similarity"
+  md: |
+    # Cosine similarity
+
+    Cosine similarity measures the angle between two vectors rather than the distance between their
+    tips, so it compares orientation and ignores magnitude. It is the dot product of the two vectors
+    divided by the product of their lengths, giving a value from minus one to one. When vectors are
+    L2 normalised to unit length the denominator is one, so the cosine similarity is simply the dot
+    product. This is why embedding stores normalise vectors first: a single matrix multiplication
+    then yields every cosine score at once.
+
+- url: "fixtures/hnsw"
+  title: "HNSW approximate nearest neighbour search"
+  md: |
+    # HNSW approximate nearest neighbour search
+
+    A hierarchical navigable small world graph is an index for approximate nearest neighbour search
+    over high-dimensional vectors. It builds several layers of a proximity graph. The top layers are
+    sparse and let a search take long hops across the space; the lower layers are dense and refine
+    the result. A query starts at the top entry point and greedily descends, following edges toward
+    closer neighbours at each layer. This gives logarithmic-like search time and high recall without
+    scanning every vector, at the cost of extra memory for the graph edges.
+
+- url: "fixtures/chunking"
+  title: "Chunking documents for retrieval"
+  md: |
+    # Chunking documents for retrieval
+
+    Chunking splits a long document into passages small enough to embed and to fit in a prompt. If
+    chunks are too large they blur several topics into one vector and dilute relevance; if they are
+    too small they lose the context needed to stand alone as an answer. Splitting on structure, such
+    as headings and paragraphs, keeps related sentences together, and a short overlap between
+    neighbouring chunks avoids cutting an idea in half at a boundary. Measuring chunk size in tokens
+    rather than characters keeps every passage within the embedding model's context limit.
+
+- url: "fixtures/rrf"
+  title: "Reciprocal rank fusion for hybrid retrieval"
+  md: |
+    # Reciprocal rank fusion for hybrid retrieval
+
+    Hybrid retrieval runs a dense vector search and a lexical keyword search and then merges their
+    results. The two systems produce scores on different scales that cannot be compared directly, so
+    reciprocal rank fusion ignores the scores and uses only the ranks. Each document receives one
+    over a constant plus its rank from each list, and the summed value orders the final results. A
+    document that ranks well in either system rises, which lets keyword matching rescue an exact term
+    the embedding missed while semantic matching still handles paraphrase.
+
+- url: "fixtures/prompt-caching"
+  title: "Prompt caching"
+  md: |
+    # Prompt caching
+
+    Prompt caching lets an application reuse the model's processing of a long, unchanging prefix
+    across requests. The stable part of the prompt, such as a system instruction or a large reference
+    document, is marked once; the provider stores its internal state for a short time and charges a
+    reduced rate when a later request repeats that exact prefix. It cuts both latency and cost for
+    workloads that send the same context many times, but only the prefix up to the marked point is
+    reused, so variable content belongs at the end of the prompt.
