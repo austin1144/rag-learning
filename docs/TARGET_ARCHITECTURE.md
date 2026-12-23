@@ -151,19 +151,23 @@ the heading path.
 
 ### What the current index shows (measured)
 
-- **C1 is happening now.** 194 of 2,054 chunks (9.4%) exceed 512 tokens. In those chunks about 17%
-  of the tokens are never seen by the embedding model. 185 of the 194 are from OpenAI pages, and
-  148 contain code or tables. The cause is assumption A8: OpenAI pages average 3.5 characters per
-  token against 4.9 for Wikipedia. Keyword search still indexes the full text, which hides the
-  problem. This is the first chunking change to make.
-- **C8 is happening now.** The median heading prefix is 16 tokens, but the longest is 265 tokens,
-  more than half the model's input.
+- **C1 was happening, now fixed.** 194 of 2,054 chunks (9.4%) exceeded 512 tokens, with about 17%
+  of their tokens never seen by the embedding model; 185 were OpenAI pages, 148 contained code or
+  tables. The cause was assumption A8 (OpenAI 3.5 chars/token vs Wikipedia 4.9). Chunks are now
+  sized with the model's tokenizer; after re-indexing, over-512 chunks fell to 0.3% (7 of 2,090)
+  and the longest chunk to 529 tokens. See DIFFICULTIES.md entry 9.
+- **C8 was happening, now fixed.** The longest heading prefix was 265 tokens, over half the model's
+  input; the heading path is now capped at 48 tokens (median 17).
+- **The retrieval metric did not move.** recall@5 stayed 1.00 for hybrid and vector; MRR ~0.93.
+  The fix embeds text that was previously truncated away, but the page-level eval is saturated and
+  cannot show it. This is the measure-first discipline working as intended: the change is kept on
+  correctness grounds, and the eval is flagged for hardening before further chunking changes.
 - **C6 is visible but not yet judged.** "How does prompt caching work" returns six chunks from one
   page, which is correct for that question. "What is hybrid search" returns five pages in six
-  results. Whether this hurts needs the evaluation set.
+  results. The current eval is page-level and saturated, so it does not judge this.
 - **C9 is negligible.** One duplicate chunk hash in the whole index.
-- **C2, C3, C4, C5, C7 are unknown.** No evaluation set exists, so they cannot be confirmed or
-  ruled out.
+- **C2, C3, C4, C5, C7 are still unknown.** The eval that exists grades at the page level, so it
+  cannot see whether the answer sits in the retrieved chunk. A chunk-level eval would.
 
 ## 5. Errors that would change the indexing
 
@@ -209,8 +213,11 @@ and how the index is kept up to date.
 - **I2 is not happening.** The whole database is 13 MB.
 - **I3 has happened once without damage** (two ingest runs overlapped during the build). The lock
   per source is cheap and should be added with the scheduler.
-- **I15 is a known gap.** The pipeline version is bumped by hand.
-- **I6 to I11 and I14 are unknown** until the evaluation set exists.
+- **I15 is a known gap.** The pipeline version is bumped by hand (it was bumped for the
+  token-chunking change, which re-indexed every source and reused the vectors of chunks whose text
+  was unchanged).
+- **I6 to I11 and I14 are still unknown.** The page-level eval is saturated (recall@5 = 1.00), so
+  it cannot yet rank these; a harder eval is the prerequisite.
 
 ## 6. How a decision gets made
 

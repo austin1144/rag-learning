@@ -34,6 +34,9 @@ class FakeEmbedder:
     def embed_query(self, text):
         return self._vec(text)
 
+    def count_tokens(self, text):  # char-based stand-in, so chunk boundaries stay deterministic
+        return len(text)
+
 
 class FakeCrawler:
     name = "fake"
@@ -71,6 +74,23 @@ def test_chunks_keep_heading_path_and_code_blocks_whole():
     assert any(c.heading == "Page > Setup > Code" for c in chunks)
     assert sum(c.body.count("```") for c in chunks) == 2 and all(c.body.count("```") in (0, 2) for c in chunks)
     assert all(len(c.body) <= 1800 * 2 for c in chunks)
+
+
+def test_chunking_respects_a_token_measure_and_caps_headings():
+    words = lambda s: len(s.split())  # a stand-in "token" counter: one token per whitespace word
+    md = "# Page\n\n" + doc(*[PARA + f" item{i}" for i in range(6)])
+    chunks = chunk_document(
+        "Page", md, words, target=40, limit=60, min_size=5, overlap_max=10, heading_max=4
+    )
+    assert chunks, "expected at least one chunk"
+    # Every chunk's full text (heading + body) stays within the measured limit.
+    assert all(words(c.text) <= 60 for c in chunks)
+    # Long heading paths are truncated to the heading budget.
+    deep = chunk_document(
+        "Title", "# Title\n\n## A\n\n### B\n\n#### C\n\n" + PARA, words,
+        target=40, limit=60, min_size=5, overlap_max=10, heading_max=3,
+    )
+    assert all(words(c.heading) <= 3 for c in deep)
 
 
 def test_wikipedia_extract_drops_reference_sections():

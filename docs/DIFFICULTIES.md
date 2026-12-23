@@ -111,8 +111,22 @@ limit (the largest stored chunk is about 2,100 characters). **Open:** the tail o
 not represented in its vector. Keyword search still sees the whole chunk, which hides the problem.
 The proper fix is to size chunks with the model's tokenizer.
 
-**Measured later.** 194 of 2,054 chunks (9.4%) exceed 512 tokens, 185 of them from OpenAI pages, where
-code brings the average down to 3.5 characters per token. See TARGET_ARCHITECTURE.md, section 4.
+**Measured.** 194 of 2,054 chunks (9.4%) exceeded 512 tokens, 185 of them from OpenAI pages, where
+code brings the average down to 3.5 characters per token. The longest chunk was 892 tokens and the
+longest heading path 265 tokens.
+
+**Fixed.** `chunk_document` now sizes every chunk with the embedding model's own tokenizer
+(`Embedder.count_tokens`), targeting 350 tokens and capping the total at 450, with the heading path
+capped at 48 tokens. The character limits remain only as a fallback when no tokenizer is supplied.
+After re-indexing, chunks over 512 tokens fell from 9.4% to 0.3% (194 to 7), the longest chunk from
+892 to 529 tokens, and the longest heading from 265 to 48 tokens. The 7 that remain are tables and
+merged sections slightly over the cap; a residual, not a regression.
+
+**What it did not do.** Retrieval scores did not move (section on evaluation below, and
+TARGET_ARCHITECTURE.md section 4): the page-level eval is saturated at this corpus size. The change
+is justified because it embeds text that was previously truncated away, not by a measured recall
+gain. This is the honest result, and it is why the eval needs to be made harder before chunking can
+be tuned further.
 
 ### 10. Long pages dominate the index
 
@@ -163,11 +177,30 @@ would look changed on every run; the chunk-level diff limits the damage to one c
 
 ## Retrieval and answering
 
-### 16. No way to say whether retrieval is good
+### 16. No way to say whether retrieval is good (now partly addressed)
 
-The three questions tried by hand returned sensible chunks. That is an impression, not a result.
-**Open, and the most important gap:** there is no evaluation set (questions with the page that
-should be retrieved), so changes to chunking, keywords or fusion cannot be compared.
+At first the only evidence was a few questions tried by hand returning sensible chunks: an
+impression, not a result.
+
+**Built.** `eval/questions.yaml` holds 24 questions, each labelled with the page that should be
+retrieved; `rag_kb/evaluate.py` reports recall@k and MRR, with no API calls. Run it with
+`python -m rag_kb eval`.
+
+**What it showed, and the catch.** Hybrid and vector both reach recall@5 = 1.00 and MRR ~0.93;
+keyword alone is weaker (recall@5 = 0.92, MRR ~0.85). Two honest findings:
+
+1. **The eval is saturated.** With 24 distinct topics over ~2,000 chunks, finding the right *page*
+   in the top 5 is easy, so the metric is near 1.00 and cannot distinguish chunking or fusion
+   changes. The next step is a harder eval: grade at the chunk level (did the *specific* answer
+   chunk rank high), and add questions the KB should not be able to answer (see entry 17).
+2. **Hybrid did not beat vector here** — vector-only MRR (0.938) is a hair above hybrid (0.931),
+   because the weaker keyword arm dilutes the fusion on these questions. Hybrid earns its place on
+   exact-term queries (identifiers, code) and larger corpora, neither of which this eval stresses.
+   "Hybrid is always better" would be the wrong lesson to take from this project as it stands.
+
+The questions were written by the author with the corpus in mind, so the set measures "can the
+retriever find a page I know is there", not real user questions. That is a weaker claim than it
+looks, and it is noted at the top of the eval file.
 
 ### 17. The knowledge base does not know what it lacks
 

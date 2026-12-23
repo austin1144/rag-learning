@@ -49,7 +49,7 @@ with st.sidebar:
             changed = sum(r.new + r.updated + r.deleted for r in results.values())
             status.update(label=f"Update finished: {changed} page(s) changed", state="complete")
 
-search_tab, pages_tab, runs_tab = st.tabs(["Ask", "Indexed pages", "Update history"])
+search_tab, new_tab, pages_tab, runs_tab = st.tabs(["Ask", "What's new", "Indexed pages", "Update history"])
 
 with search_tab:
     st.title("RAG knowledge base")
@@ -82,6 +82,19 @@ with search_tab:
                 with st.expander(f"[{i}] {h.heading}  ·  {h.source}", expanded=not generate and i <= 3):
                     st.caption(f"{h.url}  ·  found by {' and '.join(found_by)}  ·  page last changed {h.last_changed}")
                     st.markdown(h.body)
+
+with new_tab:
+    st.subheader("What's new")
+    st.caption(
+        "The pages added or changed most recently, newest first. Press 'Update index now' in the "
+        "sidebar to check the sources, then refresh this tab."
+    )
+    recent = store.recent_documents(limit=25, source=None)
+    if not recent:
+        st.info("Nothing indexed yet.")
+    for r in recent:
+        badge = ":green[new]" if r["is_new"] else ":blue[updated]"
+        st.markdown(f"{badge} **[{r['title']}]({r['url']})** — {r['source']}  \n{r['last_changed']} UTC")
 
 with pages_tab:
     docs = store.documents()

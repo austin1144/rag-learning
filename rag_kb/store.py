@@ -208,6 +208,20 @@ class Store:
     def runs(self, limit: int = 30) -> list[sqlite3.Row]:
         return self.db.execute("SELECT * FROM runs ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
 
+    def recent_documents(self, limit: int = 15, source: str | None = None) -> list[sqlite3.Row]:
+        """Pages most recently added or changed, newest first - the basis of 'what's new'.
+        `is_new` is 1 when the page was first seen in the same run that last changed it."""
+        sql = (
+            "SELECT source, title, url, first_seen, last_changed, n_chunks, "
+            "(first_seen = last_changed) AS is_new FROM documents"
+        )
+        args: list = []
+        if source:
+            sql += " WHERE source = ?"
+            args.append(source)
+        sql += " ORDER BY last_changed DESC, first_seen DESC LIMIT ?"
+        return self.db.execute(sql, (*args, limit)).fetchall()
+
     def stats(self) -> list[sqlite3.Row]:
         return self.db.execute(
             "SELECT source, COUNT(*) AS docs, COALESCE(SUM(n_chunks),0) AS chunks, MAX(last_checked) AS last_checked, "

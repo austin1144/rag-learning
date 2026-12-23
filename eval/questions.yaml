@@ -1,0 +1,57 @@
+# Retrieval evaluation set. Each question names the page(s) that should be retrieved to answer it,
+# as a substring of the URL (gold). A retrieval is correct if a chunk from a gold page is in the
+# top k. Run with: uv run python -m rag_kb eval
+#
+# Honest limitation: these questions were written by the project author with the indexed corpus in
+# mind, so the set measures "can the retriever find the page I know is there", not "does the KB
+# answer real users' questions". Add your own questions, and label ones the KB should NOT be able
+# to answer, to measure that too.
+
+- q: By how much did contextual embeddings reduce the retrieval failure rate?
+  gold: ["anthropic.com/research/contextual-retrieval"]
+- q: How do you combine BM25 keyword scores with embedding similarity in a RAG pipeline?
+  gold: ["anthropic.com/research/contextual-retrieval"]
+- q: What is Okapi BM25 and how does it build on TF-IDF?
+  gold: ["/wiki/Okapi_BM25"]
+- q: What is a hierarchical navigable small world graph and how does its layered structure speed up search?
+  gold: ["/wiki/Hierarchical_navigable_small_world"]
+- q: What is a vector database and what indexing techniques do they use?
+  gold: ["/wiki/Vector_database"]
+- q: What is locality-sensitive hashing?
+  gold: ["/wiki/Locality-sensitive_hashing"]
+- q: How is cosine similarity between two vectors calculated?
+  gold: ["/wiki/Cosine_similarity"]
+- q: What is an inverted index in search engines?
+  gold: ["/wiki/Inverted_index"]
+- q: What is semantic search and how does it differ from keyword search?
+  gold: ["/wiki/Semantic_search"]
+- q: What is retrieval-augmented generation?
+  gold: ["/wiki/Retrieval-augmented_generation"]
+- q: What is learning to rank in information retrieval?
+  gold: ["/wiki/Learning_to_rank"]
+- q: What is approximate nearest neighbor search?
+  gold: ["/wiki/Nearest_neighbor_search"]
+- q: What is a word embedding and what does it represent?
+  gold: ["/wiki/Word_embedding"]
+- q: How does the attention mechanism work in neural networks?
+  gold: ["/wiki/Attention"]
+- q: What are the main components of a transformer model?
+  gold: ["/wiki/Transformer"]
+- q: How is BERT trained and how does it differ from earlier language models?
+  gold: ["/wiki/BERT"]
+- q: What is a knowledge graph?
+  gold: ["/wiki/Knowledge_graph"]
+- q: How do you evaluate an information retrieval system with metrics like precision and recall?
+  gold: ["/wiki/Evaluation_measures", "/wiki/Information_retrieval"]
+- q: What does prompt caching do and how is it billed?
+  gold: ["build-with-claude/prompt-caching"]
+- q: How do citations work in the Claude API?
+  gold: ["build-with-claude/citations"]
+- q: Which embedding model does Anthropic recommend and how do you call it?
+  gold: ["build-with-claude/embeddings"]
+- q: How does OpenAI's file search tool retrieve information for a model?
+  gold: ["guides/tools-file-search", "guides/retrieval"]
+- q: What are vector embeddings used for according to OpenAI's guide?
+  gold: ["guides/embeddings"]
+- q: How can you improve the accuracy of an LLM application with retrieval and fine-tuning?
+  gold: ["guides/optimizing-llm-accuracy", "guides/retrieval"]

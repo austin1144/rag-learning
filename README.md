@@ -43,6 +43,9 @@ uv run python -m rag_kb ingest
 uv run streamlit run app.py
 ```
 
+The app has four tabs: **Ask** (search and a cited answer), **What's new** (pages added or changed
+most recently), **Indexed pages**, and **Update history** (what each refresh did).
+
 Search works without any API key: embeddings run locally on CPU. To also get written answers with
 citations, give the app Claude credentials before starting it:
 
@@ -76,6 +79,8 @@ To run it every morning, add a cron entry such as
 ```bash
 uv run python -m rag_kb query "how does hybrid search work" --mode hybrid -k 6
 uv run python -m rag_kb query "what is HNSW" --answer    # needs Claude credentials
+uv run python -m rag_kb whats-new -n 15                  # pages most recently added or changed
+uv run python -m rag_kb eval                             # measure retrieval quality (no API calls)
 uv run pytest                                            # offline tests
 ```
 
@@ -145,9 +150,12 @@ Software:
 
 ## Status
 
-Proof of concept. Crawling, incremental indexing, hybrid search, answer generation and the app have
-been run end to end. There is no retrieval evaluation set yet; see the open items in
-[docs/DIFFICULTIES.md](docs/DIFFICULTIES.md).
+Proof of concept. Crawling, incremental indexing, hybrid search, answer generation, a retrieval
+evaluation harness and the app have been run end to end. The current eval set (24 questions, graded
+at the page level) is saturated — hybrid and vector both reach recall@5 = 1.00 at this corpus size —
+so the next step is a harder, chunk-level eval. See the open items in
+[docs/DIFFICULTIES.md](docs/DIFFICULTIES.md) and the roadmap in
+[docs/TARGET_ARCHITECTURE.md](docs/TARGET_ARCHITECTURE.md).
 
 The crawler identifies itself, follows robots.txt, and makes at most one request per second per
 site. Crawled content is stored locally in `data/` and is not part of this repository.

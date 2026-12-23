@@ -1,6 +1,9 @@
 """Local embeddings (fastembed / ONNX on CPU). Vectors are L2-normalised, so dot product == cosine."""
 from __future__ import annotations
 
+import glob
+from functools import cached_property
+
 import numpy as np
 
 from .config import DATA_DIR, EMBEDDING_MODEL
@@ -12,6 +15,27 @@ class Embedder:
 
         self.model_name = model_name
         self._model = TextEmbedding(model_name, cache_dir=str(DATA_DIR / "models"))
+
+    @cached_property
+    def _counter(self):
+        """A standalone tokenizer for counting. Loaded from the model's own tokenizer.json with
+        truncation disabled, so counts are the true length. It is separate from the tokenizer the
+        embedding pipeline uses, so disabling truncation here never changes what gets embedded."""
+        from tokenizers import Tokenizer
+
+        paths = glob.glob(str(DATA_DIR / "models" / "**" / "tokenizer.json"), recursive=True)
+        if not paths:
+            return None
+        tok = Tokenizer.from_file(paths[0])
+        tok.no_truncation()
+        tok.no_padding()
+        return tok
+
+    def count_tokens(self, text: str) -> int:
+        """Token length as the embedding model sees it. Falls back to a ~4-chars-per-token estimate
+        only if the tokenizer file cannot be found."""
+        tok = self._counter
+        return len(tok.encode(text).ids) if tok is not None else max(1, len(text) // 4)
 
     def embed_documents(self, texts: list[str]) -> np.ndarray:
         if not texts:

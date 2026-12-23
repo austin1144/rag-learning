@@ -14,7 +14,16 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 
 from .chunking import chunk_document
-from .config import EMBEDDING_MODEL, PIPELINE_VERSION, Config
+from .config import (
+    CHUNK_MAX_TOKENS,
+    CHUNK_TARGET_TOKENS,
+    EMBEDDING_MODEL,
+    HEADING_MAX_TOKENS,
+    MIN_CHUNK_TOKENS,
+    OVERLAP_MAX_TOKENS,
+    PIPELINE_VERSION,
+    Config,
+)
 from .crawlers import Crawler, build_crawlers
 from .embeddings import Embedder
 from .http import PoliteClient, RobotsDisallowed
@@ -90,7 +99,11 @@ def index_source(
                 continue
             # 4. chunk-level diff: reuse vectors of chunks whose text did not change
             title = result.title or ref.title or ref.url
-            chunks = chunk_document(title, result.text)
+            chunks = chunk_document(
+                title, result.text, embedder.count_tokens,
+                target=CHUNK_TARGET_TOKENS, limit=CHUNK_MAX_TOKENS, min_size=MIN_CHUNK_TOKENS,
+                overlap_max=OVERLAP_MAX_TOKENS, heading_max=HEADING_MAX_TOKENS,
+            )
             old = store.chunk_embeddings(doc["id"]) if doc else {}
             todo = [c for c in chunks if c.hash not in old]
             fresh = dict(zip((c.hash for c in todo), embedder.embed_documents([c.text for c in todo]), strict=True))

@@ -20,6 +20,12 @@ def main() -> None:
     p.add_argument("--mode", choices=["hybrid", "vector", "keyword"], default="hybrid")
     p.add_argument("--source", action="append")
     p.add_argument("--answer", action="store_true", help="also write an answer with Claude")
+    p = sub.add_parser("whats-new", help="pages most recently added or changed")
+    p.add_argument("-n", type=int, default=15)
+    p.add_argument("--source")
+    p = sub.add_parser("eval", help="measure retrieval quality against eval/questions.yaml (no API calls)")
+    p.add_argument("--mode", action="append", choices=["hybrid", "vector", "keyword"])
+    p.add_argument("--json", help="also write the full results to this path")
     sub.add_parser("stats", help="what is in the index and what the last runs did")
     args = parser.parse_args()
 
@@ -47,6 +53,25 @@ def main() -> None:
                 print()
             except GenerationUnavailable as e:
                 print(e)
+    elif args.cmd == "whats-new":
+        rows = store.recent_documents(limit=args.n, source=args.source)
+        if not rows:
+            print("Nothing indexed yet. Run `ingest` first.")
+        for r in rows:
+            tag = "NEW  " if r["is_new"] else "upd  "
+            print(f"{tag}{r['last_changed']}  {r['source']:12} {r['title']}")
+            print(f"       {r['url']}")
+    elif args.cmd == "eval":
+        from pathlib import Path
+
+        from .embeddings import Embedder
+        from .evaluate import MODES, run_eval
+
+        run_eval(
+            store, Embedder(),
+            modes=tuple(args.mode) if args.mode else MODES,
+            out_json=Path(args.json) if args.json else None,
+        )
     elif args.cmd == "stats":
         for r in store.stats():
             print(f"{r['source']:14} {r['docs']:4} docs {r['chunks']:6} chunks   checked {r['last_checked']}   changed {r['last_changed']}")

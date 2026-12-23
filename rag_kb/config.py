@@ -33,11 +33,23 @@ ANSWER_MODEL = os.environ.get("RAG_KB_ANSWER_MODEL", "claude-opus-5-6")
 
 # Bump this whenever parsing or chunking code changes what a stored chunk looks like. Content hashes
 # only detect changes on the website; this is how a change in *our* code triggers a re-index.
-PIPELINE_VERSION = "2"
+PIPELINE_VERSION = "3"
 
-# Chunk sizes are in characters (~4 characters per token for English).
+# Chunk sizes. Sizing in tokens (not characters) because the embedding model reads at most 512
+# tokens and silently ignores the rest; characters are a poor proxy (code is ~3.5 chars/token,
+# prose ~4.9). The total chunk text (heading path + body) is kept under CHUNK_MAX_TOKENS, which
+# leaves headroom under the model's 512-token limit for its special tokens.
+CHUNK_TARGET_TOKENS = 350
+CHUNK_MAX_TOKENS = 450
+MIN_CHUNK_TOKENS = 64
+OVERLAP_MAX_TOKENS = 96
+HEADING_MAX_TOKENS = 48  # a long heading path must not eat the chunk's whole token budget (C8)
+
+# Character fallbacks, used when no token counter is supplied (keeps chunking usable without a model).
 CHUNK_TARGET_CHARS = 1200
 CHUNK_MAX_CHARS = 1800
+MIN_CHUNK_CHARS = 200
+OVERLAP_MAX_CHARS = 300
 
 
 @dataclass
