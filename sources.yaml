@@ -1,0 +1,113 @@
+# What to crawl. Edit this file, then run `uv run python -m rag_kb ingest`.
+# Every source is discovered fresh on each run, so new pages matching the
+# keywords are picked up automatically (that is half of "incremental indexing").
+
+user_agent: "rag-learning-kb/0.1 (personal RAG learning project; polite crawler)"
+min_seconds_between_requests: 1.0   # per host
+
+# A page is "about RAG" when its URL slug / index title / description contains
+# one of these as a whole word (spaces also match "-" and "_").
+keywords:
+  - rag
+  - retrieval
+  - retriever
+  - embedding
+  - embeddings
+  - vector database
+  - vector databases
+  - vector store
+  - vector stores
+  - vector search
+  - rerank
+  - reranking
+  - reranker
+  - chunking
+  - semantic search
+  - hybrid search
+  - file search
+  - knowledge base
+  - knowledge graph
+  - knowledge graphs
+  - citations
+  - search results
+  - bm25
+
+sources:
+  wikipedia:
+    type: wikipedia
+    max_docs: 60
+    titles:
+      - Retrieval-augmented generation
+      - Large language model
+      - Prompt engineering
+      - Hallucination (artificial intelligence)
+      - Vector database
+      - Word embedding
+      - Sentence embedding
+      - Nearest neighbor search
+      - Hierarchical navigable small world
+      - Locality-sensitive hashing
+      - Cosine similarity
+      - Semantic search
+      - Information retrieval
+      - Evaluation measures (information retrieval)
+      - Okapi BM25
+      - Tf–idf
+      - Inverted index
+      - Search engine indexing
+      - Learning to rank
+      - Question answering
+      - Knowledge graph
+      - Transformer (deep learning)
+      - BERT (language model)
+      - Attention (machine learning)
+      - Fine-tuning (deep learning)
+      - Language model
+      - Web crawler
+      - Context window
+      - Model Context Protocol
+
+  deeplearning:
+    type: web
+    max_docs: 80
+    discover:
+      - kind: sitemap
+        url: https://www.deeplearning.ai/sitemap.xml
+        # articles, short courses and blog posts only (no per-lesson pages)
+        include_url: '^https://www\.deeplearning\.ai/(the-batch|courses|blog)/[^/]+/?$'
+        exclude_url: '/tag/'
+
+  anthropic:
+    type: web
+    max_docs: 60
+    discover:
+      - kind: llms_txt
+        url: https://platform.claude.com/llms.txt
+        include_url: '^https://platform\.claude\.com/docs/en/'
+        exclude_url: '/docs/en/api/|/manage-claude/|/release-notes/'
+      - kind: sitemap
+        url: https://www.anthropic.com/sitemap.xml
+        include_url: '^https://www\.anthropic\.com/(research|engineering|news)/'
+      - kind: urls   # always include, keywords not required
+        urls:
+          - https://www.anthropic.com/research/contextual-retrieval
+          - https://www.anthropic.com/research/building-effective-agents
+          - https://www.anthropic.com/research/effective-context-engineering-for-ai-agents
+          - https://www.anthropic.com/research/multi-agent-research-system
+          - https://platform.claude.com/docs/en/build-with-claude/prompt-caching.md
+          - https://platform.claude.com/docs/en/build-with-claude/context-windows.md
+
+  openai:
+    type: web
+    max_docs: 60
+    discover:
+      - kind: llms_txt
+        url: https://developers.openai.com/api/docs/llms.txt
+        exclude_url: '/reference/'
+      - kind: llms_txt
+        url: https://developers.openai.com/cookbook/llms.txt
+      - kind: urls
+        urls:
+          - https://developers.openai.com/api/docs/guides/retrieval.md
+          - https://developers.openai.com/api/docs/guides/embeddings.md
+          - https://developers.openai.com/api/docs/guides/tools-file-search.md
