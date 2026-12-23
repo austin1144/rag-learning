@@ -111,6 +111,9 @@ limit (the largest stored chunk is about 2,100 characters). **Open:** the tail o
 not represented in its vector. Keyword search still sees the whole chunk, which hides the problem.
 The proper fix is to size chunks with the model's tokenizer.
 
+**Measured later.** 194 of 2,054 chunks (9.4%) exceed 512 tokens, 185 of them from OpenAI pages, where
+code brings the average down to 3.5 characters per token. See TARGET_ARCHITECTURE.md, section 4.
+
 ### 10. Long pages dominate the index
 
 Twelve OpenAI pages produce 958 chunks; 26 DeepLearning.AI pages produce 147. One cookbook notebook

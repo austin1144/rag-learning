@@ -6,6 +6,8 @@ questions from it in a Streamlit app. It is written to be read: no RAG framework
 per stage.
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it works and why it is built this way
+- [docs/TARGET_ARCHITECTURE.md](docs/TARGET_ARCHITECTURE.md): where it should go, the assumptions behind the
+  design, and which errors would change the chunking or indexing
 - [docs/DIFFICULTIES.md](docs/DIFFICULTIES.md): what went wrong while building it, and what is still open
 - [docs/FDE_INTERVIEW_GUIDE.md](docs/FDE_INTERVIEW_GUIDE.md): Python skills, production issues, technical
   and soft skills for AI Forward Deployed Engineer interviews, mapped to this code
